@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tcms_api import plugin_helpers
 from tcms_pytest_plugin import Backend, KiwiTCMSPlugin
 
 
@@ -26,11 +27,13 @@ def plugin():
         yield p
 
 
-def _make_item(nodeid, docstring):
+def _make_item(nodeid, docstring, decorator_fields=None):
     """Create a minimal mock pytest item with a function docstring."""
     item = MagicMock()
     item.nodeid = nodeid
     item.function.__doc__ = docstring
+    if decorator_fields:
+        plugin_helpers.TestCase(**decorator_fields)(item.function)
     return item
 
 
@@ -57,6 +60,30 @@ def test_docstring_is_sent_as_test_case_text(plugin):
     plugin.backend.update_test_case_text.assert_called_once_with(
         99, "Verify the widget resets on power-up."
     )
+
+
+def test_decorated_function_is_passed_to_backend(plugin):
+    """The function object must be passed so @TestCase fields are used."""
+    item = _make_item("tests/test_foo.py::test_decorated", "Intent")
+    _simulate_collection(plugin, [item])
+    _simulate_logstart(plugin, "tests/test_foo.py::test_decorated")
+
+    plugin.backend.test_case_get_or_create.assert_called_once_with(
+        "tests/test_foo.py::test_decorated", item.function
+    )
+
+
+def test_decorator_text_is_not_overwritten_by_docstring(plugin):
+    """An explicit @TestCase(text=...) must win over the docstring."""
+    item = _make_item(
+        "tests/test_foo.py::test_decorated_text",
+        "Docstring",
+        {"text": "Explicit text"},
+    )
+    _simulate_collection(plugin, [item])
+    _simulate_logstart(plugin, "tests/test_foo.py::test_decorated_text")
+
+    plugin.backend.update_test_case_text.assert_not_called()
 
 
 def test_no_update_when_docstring_is_absent(plugin):
@@ -115,7 +142,7 @@ def test_docstring_not_sent_for_different_nodeid(plugin):
 
     _simulate_logstart(plugin, "tests/test_foo.py::test_a")
     plugin.backend.test_case_get_or_create.assert_called_once_with(
-        "tests/test_foo.py::test_a"
+        "tests/test_foo.py::test_a", item_a.function
     )
     plugin.backend.update_test_case_text.assert_called_once_with(99, "Intention A")
 
@@ -124,7 +151,7 @@ def test_docstring_not_sent_for_different_nodeid(plugin):
 
     _simulate_logstart(plugin, "tests/test_foo.py::test_b")
     plugin.backend.test_case_get_or_create.assert_called_once_with(
-        "tests/test_foo.py::test_b"
+        "tests/test_foo.py::test_b", item_b.function
     )
     plugin.backend.update_test_case_text.assert_not_called()
 
