@@ -51,6 +51,20 @@ Usage
     pytest -p tcms_pytest_plugin --kiwitcms
 
 
+Stable test case identification
+-------------------------------
+
+Test functions can be decorated with ``@TestCase`` from
+``tcms_api.plugin_helpers`` to reuse an existing TestCase or to specify
+additional TestCase fields::
+
+    from tcms_api.plugin_helpers import TestCase
+
+    @TestCase(id=45)
+    def test_coupon_guest():
+        ...
+
+
 Changelog
 ---------
 

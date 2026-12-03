@@ -51,11 +51,13 @@ class KiwiTCMSPlugin:
     def __init__(self, verbose=False):
         self.backend = Backend(prefix="[pytest]", verbose=verbose)
         self._docstrings = {}
+        self._test_functions = {}
 
     def pytest_collection_finish(self, session):
         for item in session.items:
             if not hasattr(item, "function"):
                 continue
+            self._test_functions[item.nodeid] = item.function
             doc = getattr(item.function, "__doc__", None)
             if doc:
                 self._docstrings[item.nodeid] = inspect.cleandoc(doc)
@@ -67,9 +69,11 @@ class KiwiTCMSPlugin:
         self.status_weight = 0
         self.comment = ""
 
-        test_case, _ = self.backend.test_case_get_or_create(nodeid)
+        test_func = self._test_functions.get(nodeid)
+        test_case, _ = self.backend.test_case_get_or_create(nodeid, test_func)
         docstring = self._docstrings.get(nodeid)
-        if docstring != test_case["text"]:
+        fields = plugin_helpers.get_test_case_fields(test_func)
+        if "text" not in fields and docstring != test_case["text"]:
             self.backend.update_test_case_text(test_case["id"], docstring)
         self.backend.add_test_case_to_plan(test_case["id"], self.backend.plan_id)
         self.executions = self.backend.add_test_case_to_run(
