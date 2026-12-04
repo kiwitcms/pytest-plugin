@@ -75,6 +75,10 @@ def test_decorated_function_is_passed_to_backend(plugin):
 
 def test_decorator_text_is_not_overwritten_by_docstring(plugin):
     """An explicit @TestCase(text=...) must win over the docstring."""
+    plugin.backend.test_case_get_or_create.return_value = (
+        {"id": 99, "text": "Explicit text"},
+        True,
+    )
     item = _make_item(
         "tests/test_foo.py::test_decorated_text",
         "Docstring",
@@ -84,6 +88,38 @@ def test_decorator_text_is_not_overwritten_by_docstring(plugin):
     _simulate_logstart(plugin, "tests/test_foo.py::test_decorated_text")
 
     plugin.backend.update_test_case_text.assert_not_called()
+
+
+def test_decorator_fields_do_not_prevent_filling_empty_text(plugin):
+    """Decorator fields other than text do not block the docstring."""
+    item = _make_item("tests/test_foo.py::test_decorated_id", "Docstring", {"id": 45})
+    _simulate_collection(plugin, [item])
+    _simulate_logstart(plugin, "tests/test_foo.py::test_decorated_id")
+
+    plugin.backend.update_test_case_text.assert_called_once_with(99, "Docstring")
+
+
+def test_existing_text_is_not_overwritten_by_docstring(plugin):
+    """Existing TestCase.text must be preserved. Fixes #84."""
+    plugin.backend.test_case_get_or_create.return_value = (
+        {"id": 99, "text": "Manually written body"},
+        True,
+    )
+    item = _make_item("tests/test_foo.py::test_existing_text", "Docstring")
+    _simulate_collection(plugin, [item])
+    _simulate_logstart(plugin, "tests/test_foo.py::test_existing_text")
+
+    plugin.backend.update_test_case_text.assert_not_called()
+
+
+def test_empty_text_is_filled_from_docstring(plugin):
+    """An empty TestCase.text must be filled from the docstring."""
+    plugin.backend.test_case_get_or_create.return_value = ({"id": 99, "text": ""}, True)
+    item = _make_item("tests/test_foo.py::test_empty_text", "Docstring")
+    _simulate_collection(plugin, [item])
+    _simulate_logstart(plugin, "tests/test_foo.py::test_empty_text")
+
+    plugin.backend.update_test_case_text.assert_called_once_with(99, "Docstring")
 
 
 def test_no_update_when_docstring_is_absent(plugin):
