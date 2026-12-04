@@ -68,6 +68,16 @@ additional TestCase fields::
 Changelog
 ---------
 
+v17.3 (04 Dec 2026)
+~~~~~~~~~~~~~~~~~~~
+
+- Update tcms-api from 15.0 to 17.3
+- Support the ``@tcms_api.plugin_helpers.TestCase`` decorator for stable
+  test case identification
+- Update TestCase.text from the docstring only when the database value is
+  empty
+
+
 v15.4 (27 Apr 2026)
 ~~~~~~~~~~~~~~~~~~~
 
